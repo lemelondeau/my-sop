@@ -10,13 +10,13 @@ const serviceWorker={...events,controller:worker,register:async()=>reg,ready:Pro
 const state={window:{...events,isSecureContext:true},navigator:{serviceWorker},document,location:{protocol:'https:',reload:()=>reloads++},
   MessageChannel:class{constructor(){this.port1=this.port2={close(){}}}},setInterval(){},$:s=>s==='#checkVersion'&&settings,
   sheet:{open:false},preview:null,pickedTags:[],locked:false,sending:false,offlineMessage:''}
-worker.reply={version:7,ready:true}
+worker.reply={version:8,ready:true}
 vm.runInNewContext(code.slice(code.indexOf('const appVersion='),code.indexOf('function settings()'))+
   ';this.api={checkOffline,applyUpdate,setPending:v=>pendingWrites=v}',state)
 ;(async()=>{
   await state.api.checkOffline()
   assert(checks>0)
-  worker.reply={version:8,ready:false}
+  worker.reply={version:9,ready:false}
   callbacks.controllerchange()
   assert.equal(reloads,0)
   document.hidden=true

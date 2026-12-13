@@ -152,16 +152,63 @@ function modal(title,body,photo=''){
 }
 function closeSheet(){document.body.append($('#toast'));if(sheet.open){if(sheet.close)sheet.close();else sheet.removeAttribute('open')}sheet.replaceChildren();guide=-1;preview=null}
 function goto(p,d=now){closeSheet();page=p;day=d;render();window.scrollTo(0,0)}
-const quotes=[
- ['慢慢来，今天有自己的节奏。',''],['Start where you are. Use what you have. Do what you can.','Arthur Ashe'],
- ['把日子过成自己喜欢的样子，哪怕只是一小段。',''],['Done is better than perfect.','Sheryl Sandberg'],
- ['留一点时间，听听窗外的声音。',''],['Not all who wander are lost.','J. R. R. Tolkien'],
- ['今天的小事，也值得被记住。',''],['Almost everything will work again if you unplug it for a few minutes, including you.','Anne Lamott'],
- ['天色慢慢亮起来，先喝一口水。',''],['在熟悉的路上，找一点新鲜事。',''],['每一天都有可以重新开始的时刻。','']]
+// Published IDs stay stable when the reading order changes.
+const anthology=[
+ ['b01','我醉欲眠卿且去，明朝有意抱琴来。','李白《山中与幽人对酌》'],
+ ['b02','The truth is rarely pure and never simple.','Oscar Wilde · The Importance of Being Earnest'],
+ ['b03','人闲桂花落，夜静春山空。','王维《鸟鸣涧》'],
+ ['b04','I have measured out my life with coffee spoons;','T. S. Eliot · The Love Song of J. Alfred Prufrock'],
+ ['b05','子非鱼，安知鱼之乐？','《庄子·秋水》'],
+ ['b06','When I play with my cat, who can say that it is not she amusing herself with me more than I with her?','Montaigne · Essays, II.12'],
+ ['b07','有约不来过夜半，闲敲棋子落灯花。','赵师秀《约客》'],
+ ['b08','I have been one acquainted with the night.','Robert Frost · Acquainted with the Night'],
+ ['b09','松花酿酒，春水煎茶。','张可久《人月圆·山中书事》'],
+ ['b10','I never found the companion that was so companionable as solitude.','Henry David Thoreau · Walden'],
+ ['b11','君子不器。','《论语·为政》'],
+ ['b12','I am large, I contain multitudes.','Walt Whitman · Song of Myself, 51'],
+ ['b13','一川烟草，满城风絮，梅子黄时雨。','贺铸《青玉案·凌波不过横塘路》'],
+ ['b14','Tell all the truth but tell it slant —','Emily Dickinson · Tell all the truth but tell it slant'],
+ ['b15','我见青山多妩媚，料青山见我应如是。','辛弃疾《贺新郎·甚矣吾衰矣》'],
+ ['b16','All the world’s a stage, and all the men and women merely players.','William Shakespeare · As You Like It, II.7'],
+ ['b17','天地有大美而不言。','《庄子·知北游》'],
+ ['b18','The art of being wise is the art of knowing what to overlook.','William James · The Principles of Psychology'],
+ ['b19','晚来天欲雪，能饮一杯无？','白居易《问刘十九》'],
+ ['b20','I do not want people to be very agreeable, as it saves me the trouble of liking them a great deal.','Jane Austen · Letter to Cassandra, 1798'],
+ ['b21','此中有真意，欲辨已忘言。','陶渊明《饮酒·其五》'],
+ ['b22','I dwell in Possibility —','Emily Dickinson · I dwell in Possibility'],
+ ['b23','醉后不知天在水，满船清梦压星河。','唐珙《题龙阳县青草湖》'],
+ ['b24','We are such stuff as dreams are made on, and our little life is rounded with a sleep.','William Shakespeare · The Tempest, IV.1'],
+ ['b25','人皆知有用之用，而莫知无用之用也。','《庄子·人间世》'],
+ ['b26','One must still have chaos in oneself in order to give birth to a dancing star.','Friedrich Nietzsche · Thus Spoke Zarathustra, Prologue §5'],
+ ['b27','何夜无月？何处无竹柏？但少闲人如吾两人者耳。','苏轼《记承天寺夜游》'],
+ ['b28','We are all in the gutter, but some of us are looking at the stars.','Oscar Wilde · Lady Windermere’s Fan'],
+ ['b29','在我的后园，可以看见墙外有两株树，一株是枣树，还有一株也是枣树。','鲁迅《秋夜》'],
+ ['b30','Brevity is the soul of wit.','William Shakespeare · Hamlet, II.2'],
+ ['b31','小舟从此逝，江海寄余生。','苏轼《临江仙·夜归临皋》'],
+ ['b32','It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.','Jane Austen · Pride and Prejudice']
+].map(([id,line,source])=>({id,line,source}))
+const myQuotes=()=>db.myQuotes||[]
+const allQuotes=()=>anthology.concat(myQuotes())
+function currentQuote(){
+  const list=db.onlyMine&&myQuotes().length?myQuotes():allQuotes()
+  return list[(Math.floor(Date.parse(now)/86400000)+quoteIndex)%list.length]
+}
 function dailyQuote(){
-  const i=(Math.floor(Date.parse(now)/86400000)+quoteIndex)%quotes.length
-  const [line,author]=quotes[i]
-  return `<div class="quote line">${btn('nextQuote',esc(line)+(author?`<small> — ${author}</small>`:''),'','换一句')}${ib('star:'+i,'Star','收藏或取消收藏',db.favorites.includes(i)?'filled':'')}</div>`
+  const {id,line,source}=currentQuote()
+  return `<div class="quote line">${btn('nextQuote',esc(line)+(source?`<small>— ${esc(source)}</small>`:''),'','换一句')}${ib('star:'+id,'Star','收藏或取消收藏',db.favorites.includes(id)?'filled':'')}</div>`
+}
+let quoteTab='mine'
+function library(tab=quoteTab){
+  quoteTab=tab
+  const list=tab==='mine'?myQuotes():tab==='saved'?allQuotes().filter(q=>db.favorites.includes(q.id)):anthology
+  const tabs=[['mine','我的'],['saved','收藏'],['books','选摘']]
+  modal('格言库',`<div class="line">${tabs.map(([id,t])=>btn('ql:'+id,t,tab===id?'soft':'text')).join('')}${btn('qedit','＋ 添加','text')}</div>
+  ${myQuotes().length?'<label class="line setting">只轮播我的格言<input id="onlyMine" type="checkbox" '+(db.onlyMine?'checked':'')+'></label>':''}
+  ${list.map(({id,line,source})=>`<article class="verse"><div class="line"><div>${esc(line)}</div>${ib('qstar:'+id,'Star','收藏或取消收藏',db.favorites.includes(id)?'marked':'')}</div><div class="line"><small class="sub">${esc(source)}</small>${id.startsWith('u')?btn('qedit:'+id,'编辑','text'):''}</div></article>`).join('')||none(tab==='mine'?'点「＋ 添加」，收下你喜欢的一句话。':'点星标收藏喜欢的句子。')}`)
+}
+function editQuote(id){
+  const q=myQuotes().find(q=>q.id===id)
+  modal(q?'编辑格言':'添加格言',`<form id="verseForm" class="verse"><input type="hidden" name="id" value="${esc(q?.id)}"><textarea name="line" rows="5" required maxlength="500" placeholder="写下或粘贴喜欢的句子">${esc(q?.line)}</textarea><input name="source" maxlength="140" placeholder="作者或出处（选填）" value="${esc(q?.source)}"><div class="line">${btn('ql:'+quoteTab,'返回','text')}${q?btn('qdelete:'+id,'删除','text'):''}<button class="primary">保存</button></div></form>`)
 }
 function dateRow(){
   return `<div class="line switchday"><div class="round">${ib('shift:-1','ChevronLeft','前一天')}
@@ -406,7 +453,7 @@ async function sendMac(force=false){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000)
   try{
     const {rev,data}=await confirmedData()
-    if(!force&&!dates(data).length&&!data.templates.length&&!data.custom.length&&!data.legacy.length&&!Object.values(data.drafts).some(Boolean)){
+    if(!force&&!dates(data).length&&!data.templates.length&&!data.custom.length&&!data.legacy.length&&!data.myQuotes?.length&&!data.favorites.length&&!Object.values(data.drafts).some(Boolean)){
       showBackup('暂无记录，未自动上传');return
     }
     if(pair!==localStorage.getItem(pairKey))return
@@ -420,7 +467,7 @@ async function sendMac(force=false){
   }catch{showBackup('未完成，请检查同一 Wi-Fi、证书信任和本地网络权限')}
   finally{clearTimeout(timer);sending=false}
 }
-const appVersion=7
+const appVersion=8
 let pendingWrites=0,updateReady=false,reloading=false,checking=false
 function applyUpdate(){
   if(!updateReady||reloading||locked||pendingWrites||sending||document.hidden||
@@ -479,7 +526,7 @@ async function checkOffline(){
 }
 function settings(){
   modal('设置',`<label class="line setting">显示每日格言<input id="toggleQuotes" type="checkbox" ${db.quotes?'checked':''}></label>
-  ${[['stars','Star','收藏的格言'],['manage','SlidersHorizontal','管理记录项'],['backup','Download','完整备份 · JSON'],['csv','NotebookText','记录表格 · CSV'],['import','Upload','导入 MyDay / MyLife 备份']].map(([a,n,t])=>btn(a,icon(n)+t,'row setting')).join('')}
+  ${[['stars','Star','格言库'],['manage','SlidersHorizontal','管理记录项'],['backup','Download','完整备份 · JSON'],['csv','NotebookText','记录表格 · CSV'],['import','Upload','导入 MyDay / MyLife 备份']].map(([a,n,t])=>btn(a,icon(n)+t,'row setting')).join('')}
   ${hasOldRecords()?btn('oldSop',icon('Upload')+'导入此浏览器的旧版 MySOP 记录','row setting'):''}
   ${canPair?btn('mac',icon('Download')+'Mac 自动备份','row setting'):''}
   <p class="sub">MyLife v${appVersion} · <span id="offlineState">${offlineMessage}</span> <button type="button" id="checkVersion" class="text" data-a="checkVersion">检查更新</button></p>
@@ -555,6 +602,7 @@ document.addEventListener('change',e=>{
   const t=e.target
   if(t.name==='scene')$('#when').hidden=t.value!=='具体时间'
   if(t.name==='type')t.form.elements.choices.hidden=t.value!=='choice'
+  if(t.id==='onlyMine'){db.onlyMine=t.checked;quoteIndex=0;save();render()}
   if(t.id==='toggleQuotes'){db.quotes=t.checked;save();render()}
   if(t.id==='category'){category=t.value;render()}
   if(t.dataset.visible){
@@ -568,6 +616,16 @@ document.addEventListener('submit',async e=>{
   e.preventDefault()
   const form=e.target,f=Object.fromEntries(new FormData(form))
   switch(form.id){
+    case 'verseForm':{
+      const line=f.line.trim(),source=f.source.trim()
+      if(!line)return notify('先写下一句话')
+      const id=f.id||'u'+uid()
+      const item={id,line,source}
+      db.myQuotes=[item,...myQuotes().filter(q=>q.id!==id)]
+      const len=db.onlyMine?db.myQuotes.length:allQuotes().length
+      quoteIndex=((db.onlyMine?0:anthology.length)-Math.floor(Date.parse(now)/86400000)%len+len)%len
+      save();render();return library('mine')
+    }
     case 'tagsForm':pickedTags=tagArray(f.tags);closeSheet();render();return
     case 'editEntry':{
       if(!f.content.trim()||!valid(f.day)||f.day>now)return notify('请检查内容与日期')
@@ -611,7 +669,7 @@ function toggleStar(i){
 document.addEventListener('pointerdown',e=>{
   longPress=false
   if(e.target.closest('[data-a="nextQuote"]'))longTimer=setTimeout(()=>{
-    longPress=true;toggleStar((Math.floor(Date.parse(now)/86400000)+quoteIndex)%quotes.length)
+    longPress=true;toggleStar(currentQuote().id)
   },650)
 })
 for(const n of ['pointerup','pointercancel','pointermove'])document.addEventListener(n,()=>clearTimeout(longTimer))
@@ -631,8 +689,17 @@ document.addEventListener('click',async e=>{
     case 'settings':return settings()
     case 'kind':kind=v;pickedTags=[];render();$('#draft').focus();return
     case 'nextQuote':if(!longPress){quoteIndex++;render()}longPress=false;return
-    case 'star':toggleStar(+v);return
-    case 'stars':return modal('收藏的格言',db.favorites.filter(i=>quotes[i]).map(i=>`<p>${esc(quotes[i].filter(Boolean).join(' — '))}</p>`).join('')||none('点格言旁的星标即可收藏'))
+    case 'star':toggleStar(v);return
+    case 'stars':return library('mine')
+    case 'ql':return library(v)
+    case 'qedit':return editQuote(v)
+    case 'qstar':toggleStar(v);return library()
+    case 'qdelete':
+      if(!confirm('删除这条格言？'))return
+      db.myQuotes=myQuotes().filter(q=>q.id!==v)
+      db.favorites=db.favorites.filter(id=>id!==v)
+      if(!db.myQuotes.length)db.onlyMine=false
+      quoteIndex=0;save();render();return library('mine')
     case 'tags':{
       const tags=[...new Set([...pickedTags,...db.entries.flatMap(x=>x.tags),'工作','生活','状态','家务','自己','灵感','行动'])]
       return modal('标签',`<form id="tagsForm"><input id="tagInput" name="tags" placeholder="多个标签用空格分隔" value="${esc(pickedTags.join(' '))}"><div class="options">${tags.slice(0,14).map(t=>btn('tag',esc(t),pickedTags.includes(t)?'selected':'')).join('')}</div><button class="primary">完成</button></form>`)

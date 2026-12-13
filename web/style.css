@@ -64,3 +64,9 @@ form input:focus,form textarea:focus{box-shadow:inset 0 0 0 1px #a9bf94}input[ty
 
 #macCode{display:block;box-sizing:border-box;width:100%;padding:12px;margin:14px 0;background:#f7f7f3;border-radius:12px;font-size:16px}
 #macInfo,#offlineState{line-height:1.6}
+.quote small{display:block;margin-top:4px;white-space:normal;font-style:normal;line-height:1.4}
+.quote button:first-child,.verse{overflow-wrap:anywhere}
+.verse{padding:15px 0;border-bottom:1px solid #ebece4;line-height:1.65;font-size:15px}
+.verse .marked svg{fill:#f6c361;color:#d19136}
+.verse .text{flex-shrink:0}
+.verse textarea,.verse input:not([type=hidden]){box-sizing:border-box;width:100%;border-radius:12px;background:#f7f7f3;border:0;padding:12px;margin-bottom:12px;font-size:16px}

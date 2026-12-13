@@ -32,7 +32,7 @@ function stamp(day){
 }
 const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes())
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)
-const empty=()=>({version:1,entries:[],days:{},tasks:[],templates:[],custom:[],hidden:[],favorites:[],quotes:true,drafts:{},legacy:[]})
+const empty=()=>({version:1,entries:[],days:{},tasks:[],templates:[],custom:[],hidden:[],favorites:[],myQuotes:[],onlyMine:false,quotes:true,drafts:{},legacy:[]})
 const fieldsOf=d=>[...baseFields,...d.custom]
 const clean=x=>typeof x==='string'||typeof x==='number'?String(x).trim():''
 function dayItems(db,day){
@@ -100,7 +100,14 @@ function mergeBackup(current,src){
     for(const [day,row] of Object.entries(src.days))
       for(const k of ['focus','letter',...fieldsOf(db).map(f=>f.id)])put(day,k,row[k],row.done)
     src.tasks.forEach(x=>action(x,false));src.templates.forEach(x=>action(x,true))
-    db.favorites=[...new Set([...db.favorites,...(src.favorites||[]).filter(Number.isInteger)])]
+    db.myQuotes??=[]
+    if(!db.myQuotes.length&&src.myQuotes?.length)db.onlyMine=src.onlyMine===true
+    for(const q of src.myQuotes||[]){
+      assert(/^u[\w-]+$/.test(q.id)&&clean(q.line))
+      if(db.myQuotes.some(item=>item.id===q.id)){skipped++;continue}
+      db.myQuotes.push({id:clean(q.id),line:clean(q.line),source:clean(q.source)});count++
+    }
+    db.favorites=[...new Set([...db.favorites,...(src.favorites||[]).filter(id=>typeof id==='string'&&/^([bu])[\w-]+$/.test(id))])]
     if(fresh){
       db.hidden=src.hidden.filter(k=>fieldsOf(db).some(f=>f.id===k))
       db.quotes=src.quotes!==false
