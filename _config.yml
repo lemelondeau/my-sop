@@ -1,0 +1,12 @@
+# Keep project data and development files out of the GitHub Pages site.
+exclude:
+  - "*.csv"
+  - record.csv
+  - records2.csv
+  - ui-mockup.html
+  - tools
+  - iOS
+  - MyLife.command
+  - MyLife.html
+  - WEB.md
+  - DESIGN.md
