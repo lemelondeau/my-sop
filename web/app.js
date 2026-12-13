@@ -113,8 +113,9 @@ function save(key){
       for(const key of removed)store.delete(key)
     }
     return new Promise(resolve=>{
-      tx.oncomplete=()=>{resolve(true);scheduleMac()}
-      tx.onabort=()=>resolve(warn())
+      pendingWrites++
+      tx.oncomplete=()=>{pendingWrites--;resolve(true);scheduleMac()}
+      tx.onabort=()=>{pendingWrites--;resolve(warn())}
     })
   }catch{return warn()}
 }
@@ -419,18 +420,61 @@ async function sendMac(force=false){
   }catch{showBackup('未完成，请检查同一 Wi-Fi、证书信任和本地网络权限')}
   finally{clearTimeout(timer);sending=false}
 }
+const appVersion=7
+let pendingWrites=0,updateReady=false,reloading=false,checking=false
+function applyUpdate(){
+  if(!updateReady||reloading||locked||pendingWrites||sending||document.hidden||
+    pickedTags.length||preview||document.activeElement?.matches('input,textarea,select,[contenteditable]')||
+    (sheet.open&&!$('#checkVersion')))return
+  reloading=true
+  location.reload()
+}
+function inspectWorker(worker){
+  if(!worker)return
+  const ch=new MessageChannel()
+  ch.port1.onmessage=e=>{
+    ch.port1.close()
+    const version=e.data?.version
+    const ready=e.data?.ready===true||e.data===true
+    offlineMessage=ready?'离线缓存已就绪':'离线缓存未就绪'
+    if($('#offlineState'))$('#offlineState').textContent=offlineMessage
+    if(ready&&version>appVersion){
+      updateReady=true
+      applyUpdate()
+    }
+  }
+  worker.postMessage('checkOffline',[ch.port2])
+}
+async function checkUpdate(manual=false){
+  if(checking)return
+  if(updateReady){applyUpdate();if(!reloading&&manual)notify('完成当前编辑后将自动更新');return}
+  if(!navigator.serviceWorker||!window.isSecureContext||location.protocol==='file:'){
+    if(manual)notify('请从 HTTPS 网页打开 MyLife')
+    return
+  }
+  checking=true
+  try{
+    const reg=await navigator.serviceWorker.getRegistration('./')
+    if(!reg)throw Error()
+    await reg.update()
+    inspectWorker(reg.active)
+    if(manual)notify(reg.installing||reg.waiting?'正在准备新版…':'已检查更新')
+  }catch{if(manual)notify('暂时无法检查更新，仍可使用当前版本')}
+  finally{checking=false}
+}
 async function checkOffline(){
   if(!window.isSecureContext||!('serviceWorker' in navigator)||location.protocol==='file:')return
+  const sw=navigator.serviceWorker
+  sw.addEventListener('controllerchange',()=>inspectWorker(sw.controller))
+  window.addEventListener('online',()=>checkUpdate())
+  window.addEventListener('pageshow',e=>{if(e.persisted)checkUpdate()})
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()})
+  setInterval(()=>{if(!document.hidden)checkUpdate()},15*60*1000)
+  setInterval(()=>{if(updateReady)applyUpdate()},1500)
   try{
-    await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
-    const reg=await navigator.serviceWorker.ready
-    const ch=new MessageChannel()
-    ch.port1.onmessage=e=>{
-      offlineMessage=e.data===true?'离线缓存已就绪':'离线缓存未就绪'
-      if($('#offlineState'))$('#offlineState').textContent=offlineMessage
-      ch.port1.close()
-    }
-    reg.active.postMessage('checkOffline',[ch.port2])
+    const reg=await sw.register('./sw.js',{updateViaCache:'none'})
+    if(reg.active&&!reg.installing)checkUpdate()
+    inspectWorker((await sw.ready).active)
   }catch{offlineMessage='离线缓存不可用'}
 }
 function settings(){
@@ -438,7 +482,7 @@ function settings(){
   ${[['stars','Star','收藏的格言'],['manage','SlidersHorizontal','管理记录项'],['backup','Download','完整备份 · JSON'],['csv','NotebookText','记录表格 · CSV'],['import','Upload','导入 MyDay / MyLife 备份']].map(([a,n,t])=>btn(a,icon(n)+t,'row setting')).join('')}
   ${hasOldRecords()?btn('oldSop',icon('Upload')+'导入此浏览器的旧版 MySOP 记录','row setting'):''}
   ${canPair?btn('mac',icon('Download')+'Mac 自动备份','row setting'):''}
-  <p class="sub">MyLife v6 · <span id="offlineState">${offlineMessage}</span></p>
+  <p class="sub">MyLife v${appVersion} · <span id="offlineState">${offlineMessage}</span> <button type="button" id="checkVersion" class="text" data-a="checkVersion">检查更新</button></p>
   <p class="sub">记录保存在此设备的当前浏览器中（${legacyMode?"localStorage":"IndexedDB"}），凌晨 4 点换日。换网址、换浏览器或清除网站数据前，请先完整备份。导出的文件为明文，请妥善保管。</p>
   <p class="sub">iPhone 使用 Safari 打开后，可从分享菜单选择「添加到主屏幕」。</p>`)
 }
@@ -583,6 +627,7 @@ document.addEventListener('click',async e=>{
   switch(a){
     case 'tab':mode=0;category='all';query='';return goto(+v)
     case 'close':return closeSheet()
+    case 'checkVersion':return checkUpdate(true)
     case 'settings':return settings()
     case 'kind':kind=v;pickedTags=[];render();$('#draft').focus();return
     case 'nextQuote':if(!longPress){quoteIndex++;render()}longPress=false;return
