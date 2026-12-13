@@ -113,7 +113,7 @@ function save(key){
       for(const key of removed)store.delete(key)
     }
     return new Promise(resolve=>{
-      tx.oncomplete=()=>resolve(true)
+      tx.oncomplete=()=>{resolve(true);scheduleMac()}
       tx.onabort=()=>resolve(warn())
     })
   }catch{return warn()}
@@ -126,6 +126,7 @@ async function start(){
     }else await openRecords()
     render()
     setInterval(tick,15000)
+    scheduleMac()
   }catch{
     locked=true
     root.textContent='无法读取记录。请关闭其他页面后刷新，或检查浏览器存储权限。'
@@ -353,11 +354,92 @@ function review(){
 function hasOldRecords(){
   try{return !!localStorage.getItem('sop_records')}catch{return false}
 }
+const pairKey='mylife:mac:pair',receiptKey='mylife:mac:receipt'
+const canPair=location.origin==='https://lemelondeau.github.io'&&!legacyMode
+let sending=false,backupTimer,backupMessage='',offlineMessage='离线缓存未就绪'
+function receipt(){
+  try{return JSON.parse(localStorage.getItem(receiptKey))||{}}catch{return {}}
+}
+function macInfo(){
+  const last=receipt()
+  return (last.time?'上次成功备份 '+new Date(last.time).toLocaleString('zh-CN'):'还没有成功备份')+
+    (backupMessage?' · '+backupMessage:last.rev!==revision?' · 有更新待备份':'')
+}
+function showBackup(msg){
+  backupMessage=msg
+  if($('#macInfo'))$('#macInfo').textContent=macInfo()
+}
+function macSettings(){
+  const paired=localStorage.getItem(pairKey)
+  modal('Mac 自动备份',`<p class="sub">配对后，打开应用或记录变更时会尝试将完整记录（含草稿）发送到这台 Mac。备份为明文 JSON。Mac 离线时，下次打开会重试。</p>
+    ${paired?'<p id="macInfo" class="sub">'+esc(macInfo())+'</p>'+btn('sendMac','立即备份','primary')+btn('unlinkMac','停止自动备份','row setting'):
+    '<input type="password" autocomplete="off" id="macCode" placeholder="粘贴 Mac 配对码" aria-label="Mac 配对码">'+btn('linkMac','配对并备份','primary')}`)
+}
+function scheduleMac(){
+  if(!canPair||locked)return
+  clearTimeout(backupTimer)
+  backupTimer=setTimeout(()=>sendMac(),2500)
+}
+function confirmedData(){
+  return new Promise((resolve,reject)=>{
+    const r=connection.transaction('records').objectStore('records').getAll()
+    r.onerror=()=>reject(Error())
+    r.onsuccess=()=>{
+      try{
+        const rows=new Map(r.result.map(x=>[x.key,x.value]))
+        const rev=rows.get('@revision')
+        rows.delete('@revision')
+        if(!rev||rev!==revision||locked)throw Error()
+        resolve({rev,data:unpack(rows)})
+      }catch(e){reject(e)}
+    }
+  })
+}
+async function sendMac(force=false){
+  if(!canPair||locked||sending)return
+  const pair=localStorage.getItem(pairKey)
+  if(!pair||(!force&&receipt().rev===revision))return
+  const [host,token]=pair.split('#')
+  sending=true
+  showBackup('正在连接 Mac…')
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000)
+  try{
+    const {rev,data}=await confirmedData()
+    if(!force&&!dates(data).length&&!data.templates.length&&!data.custom.length&&!data.legacy.length&&!Object.values(data.drafts).some(Boolean)){
+      showBackup('暂无记录，未自动上传');return
+    }
+    if(pair!==localStorage.getItem(pairKey))return
+    const res=await fetch('https://'+host+':8743/backup',{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({...data,app:'MyLife-Web'})})
+    if(pair!==localStorage.getItem(pairKey))return
+    if(res.status!==204){showBackup(res.status===403?'配对码无效，请重新配对':'Mac 未保存，请检查空间和备份大小');return}
+    localStorage.setItem(receiptKey,JSON.stringify({rev,time:Date.now()}))
+    showBackup('')
+    if(revision!==rev)scheduleMac()
+  }catch{showBackup('未完成，请检查同一 Wi-Fi、证书信任和本地网络权限')}
+  finally{clearTimeout(timer);sending=false}
+}
+async function checkOffline(){
+  if(!window.isSecureContext||!('serviceWorker' in navigator)||location.protocol==='file:')return
+  try{
+    await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+    const reg=await navigator.serviceWorker.ready
+    const ch=new MessageChannel()
+    ch.port1.onmessage=e=>{
+      offlineMessage=e.data===true?'离线缓存已就绪':'离线缓存未就绪'
+      if($('#offlineState'))$('#offlineState').textContent=offlineMessage
+      ch.port1.close()
+    }
+    reg.active.postMessage('checkOffline',[ch.port2])
+  }catch{offlineMessage='离线缓存不可用'}
+}
 function settings(){
   modal('设置',`<label class="line setting">显示每日格言<input id="toggleQuotes" type="checkbox" ${db.quotes?'checked':''}></label>
   ${[['stars','Star','收藏的格言'],['manage','SlidersHorizontal','管理记录项'],['backup','Download','完整备份 · JSON'],['csv','NotebookText','记录表格 · CSV'],['import','Upload','导入 MyDay / MyLife 备份']].map(([a,n,t])=>btn(a,icon(n)+t,'row setting')).join('')}
   ${hasOldRecords()?btn('oldSop',icon('Upload')+'导入此浏览器的旧版 MySOP 记录','row setting'):''}
-  <p class="sub">记录只保存在此设备的当前浏览器中（${legacyMode?"localStorage":"IndexedDB"}），凌晨 4 点换日。换网址、换浏览器或清除网站数据前，请先完整备份。导出的文件为明文，请妥善保管。</p>
+  ${canPair?btn('mac',icon('Download')+'Mac 自动备份','row setting'):''}
+  <p class="sub" id="offlineState">${offlineMessage}</p>
+  <p class="sub">记录保存在此设备的当前浏览器中（${legacyMode?"localStorage":"IndexedDB"}），凌晨 4 点换日。换网址、换浏览器或清除网站数据前，请先完整备份。导出的文件为明文，请妥善保管。</p>
   <p class="sub">iPhone 使用 Safari 打开后，可从分享菜单选择「添加到主屏幕」。</p>`)
 }
 function download(csv){
@@ -564,6 +646,19 @@ document.addEventListener('click',async e=>{
       if(db.hidden.includes(u))notify('该项已隐藏，可在管理记录项中恢复')
       root.querySelector('.'+CSS.escape(u))?.scrollIntoView({block:'center'});return
     }
+    case 'mac':return macSettings()
+    case 'linkMac':{
+      const code=$('#macCode').value.trim()
+      if(!/^[a-z0-9-]+\.local#[a-f0-9]{48}$/i.test(code))return notify('请粘贴完整配对码')
+      localStorage.setItem(pairKey,code)
+      localStorage.removeItem(receiptKey)
+      macSettings()
+      return sendMac()
+    }
+    case 'unlinkMac':
+      localStorage.removeItem(pairKey);localStorage.removeItem(receiptKey)
+      clearTimeout(backupTimer);showBackup('');return macSettings()
+    case 'sendMac':return sendMac(true)
     case 'backup':return download(false)
     case 'csv':return download(true)
     case 'oldSop':{
@@ -610,5 +705,7 @@ window.addEventListener('storage',e=>{
 })
 window.addEventListener('resize',autoSize)
 start()
-if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>notify('离线缓存不可用'))
-
+checkOffline()
+window.addEventListener('online',scheduleMac)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleMac()})
+setInterval(()=>{if(!document.hidden)scheduleMac()},300000)
