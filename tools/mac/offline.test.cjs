@@ -5,14 +5,17 @@ const cache={
   async addAll(reqs){
     for(const req of reqs){
       assert(req.url.startsWith(base.href))
-      const name=req.url.slice(base.href.length)||'index.html'
+      const name=req.url.slice(base.href.length).split('?')[0]||'index.html'
       saved.set(req.url,new Response(fs.readFileSync(__dirname+'/../../web/'+name)))
     }
   },
-  async match(req){return saved.get(req.url||req)}
+  async put(url,r){saved.set(url,r)},async match(req){return saved.get(req.url||req)}
 }
-const self={registration:{scope:base.href},addEventListener:(k,fn)=>handlers[k]=fn,clients:{claim(){}}}
-vm.runInNewContext(fs.readFileSync(__dirname+'/../../web/sw.js','utf8'),{self,URL,Request,caches:{open:async()=>cache,keys:async()=>[]}})
+const self={skipWaiting(){},registration:{scope:base.href},addEventListener:(k,fn)=>handlers[k]=fn,clients:{claim(){}}}
+vm.runInNewContext(fs.readFileSync(__dirname+'/../../web/sw.js','utf8'),{self,URL,Request,fetch:async url=>{
+  assert.equal(url,base.href+'index.html?v=6')
+  return new Response(fs.readFileSync(__dirname+'/../../web/index.html'))
+},caches:{open:async()=>cache,keys:async()=>[]}})
 const event=(kind,args={})=>new Promise(resolve=>handlers[kind]({...args,waitUntil:resolve,respondWith:resolve}))
 ;(async()=>{
   await event('install');await event('activate')
@@ -23,7 +26,7 @@ const event=(kind,args={})=>new Promise(resolve=>handlers[kind]({...args,waitUnt
     const result=await event('fetch',{request:new Request(url)})
     assert(result.ok)
   }
-  saved.delete(base.href+'app.js')
+  saved.delete(base.href+'app.js?v=6')
   await check();assert(!ready)
   console.log('PASS offline shell, missing asset detection')
 })()

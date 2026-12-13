@@ -438,7 +438,7 @@ function settings(){
   ${[['stars','Star','收藏的格言'],['manage','SlidersHorizontal','管理记录项'],['backup','Download','完整备份 · JSON'],['csv','NotebookText','记录表格 · CSV'],['import','Upload','导入 MyDay / MyLife 备份']].map(([a,n,t])=>btn(a,icon(n)+t,'row setting')).join('')}
   ${hasOldRecords()?btn('oldSop',icon('Upload')+'导入此浏览器的旧版 MySOP 记录','row setting'):''}
   ${canPair?btn('mac',icon('Download')+'Mac 自动备份','row setting'):''}
-  <p class="sub" id="offlineState">${offlineMessage}</p>
+  <p class="sub">MyLife v6 · <span id="offlineState">${offlineMessage}</span></p>
   <p class="sub">记录保存在此设备的当前浏览器中（${legacyMode?"localStorage":"IndexedDB"}），凌晨 4 点换日。换网址、换浏览器或清除网站数据前，请先完整备份。导出的文件为明文，请妥善保管。</p>
   <p class="sub">iPhone 使用 Safari 打开后，可从分享菜单选择「添加到主屏幕」。</p>`)
 }
