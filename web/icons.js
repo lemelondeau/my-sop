@@ -75,3 +75,5 @@ glyphs.Lightbulb = `<g stroke="#81a7e0" stroke-width="1.45">
   <path stroke="#f4f7ff" stroke-width=".85" d="M9.7 19.4L14.3 18.6"/>
   <path d="M11 22.4H13"/>
 </g>`
+
+glyphs.Battery = '<rect x="2" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M6 10v4M10 10v4M14 10v4"/>'

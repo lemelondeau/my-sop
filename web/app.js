@@ -321,12 +321,17 @@ function face(n){
   const lips=['M16 25q6 9 12 0','M17 26q5 5 10 0','M17 29q5-6 10 0','M17 29q5-7 10 0']
   return `<svg viewBox="0 0 44 44" class="face" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="${['#ffebbc','#dceacb','#dbeaf6','#e9def0'][n]}"/><path d="${eyes[n]}${lips[n]}" stroke="#534734" stroke-width="1.9" fill="none" stroke-linecap="round"/><ellipse cx="10" cy="24" rx="4" ry="2" fill="#f3a28f" opacity=".45"/><ellipse cx="34" cy="24" rx="4" ry="2" fill="#f3a28f" opacity=".45"/>${n===3?'<path fill="#9bbce3" d="M34 22q-6 9 0 9t0-9"/>':''}</svg>`
 }
+function energyBar(level){
+  const tint=['#bd8467','#c39a4e','#8ca465','#628c62'][level]
+  return `<svg aria-hidden="true" width="30" height="16" viewBox="0 0 30 16"><rect x="1" y="1" width="25" height="14" rx="4" fill="none" stroke="${tint}" stroke-width="1.4"/><rect x="28" y="5" width="2" height="6" rx="1" fill="${tint}"/>${[0,1,2,3].map(i=>`<rect x="${4+i*5}" y="4" width="4" height="8" rx="1" fill="${i<=level?tint:'#ebece5'}"/>`).join('')}</svg>`
+}
 function field(f,solo=false){
   const val=rec()[f.id]||'',isMood=f.id==='mood',isChoice=Array.isArray(f.type)
   const h=solo?'':ib('history:'+f.id,'History',f.label+'历史','history')
   const label=`<span class="fieldname">${isMood?'':icon(f.icon,18)}${esc(f.label)}</span>`
   let control
-  if(isChoice)control=`<div class="${isMood?'moods':'options'}">${f.type.map((v,i)=>btn('pick:'+f.id+':'+i,(isMood?face(i):'')+`<span>${esc(v)}</span>`,v===val?'chosen':'')).join('')}</div>`
+  if(f.id==='energy')control=`<div class="levels">${energyLevels.map((v,i)=>`<button type="button" data-a="pick:energy:${i}" aria-pressed="${v===val}">${energyBar(i)}<span>${v}</span></button>`).join('')}</div>`
+  else if(isChoice)control=`<div class="${isMood?'moods':'options'}">${f.type.map((v,i)=>btn('pick:'+f.id+':'+i,(isMood?face(i):'')+`<span>${esc(v)}</span>`,v===val?'chosen':'')).join('')}</div>`
   else{
     const attrs=`data-field="${f.id}" aria-label="${esc(f.label)}"`
     control=f.id==='dayTitle'?`<input ${attrs} type="text" placeholder="比如，雨停后的散步" value="${esc(val)}">`:
@@ -338,7 +343,7 @@ function field(f,solo=false){
 }
 function records(){
   const visible=fields()
-  const groups=[['',['dayTitle','mood']],['身体与作息',['health','exercise','bedtime','overeating']],['今天的片段',['unpleasant','progress']],['自定义',db.custom.map(f=>f.id)]]
+  const groups=[['',['dayTitle','mood','energy']],['身体与作息',['health','exercise','bedtime','overeating']],['今天的片段',['unpleasant','progress']],['自定义',db.custom.map(f=>f.id)]]
   return groups.map(([title,keys])=>{
     const list=visible.filter(f=>keys.includes(f.id))
     return list.length?`${title?`<h2 class="title">${title}</h2>`:''}<section class="card fields">${list.map(f=>field(f)).join('')}</section>`:''
@@ -361,7 +366,9 @@ function calendar(day=calendarDay){
   <div class="dates">${[...'一二三四五六日'].map(w=>`<small>${w}</small>`).join('')}${'<span></span>'.repeat((d.getDay()+6)%7)}
   ${Array.from({length:days},(_,i)=>{
     const v=first.slice(0,8)+pad(i+1)
-    return v>now?`<span class="faint">${i+1}</span>`:btn('date:'+v,i+1,[v===day?'sel':'',v===now?'today':'',marked.has(v)?'mark':''].join(' '),stamp(v))
+    const mood=moods.indexOf(rec(v).mood)
+    const cell=`<span>${i+1}</span>${mood>=0?face(mood):''}`
+    return v>now?`<span class="faint">${i+1}</span>`:btn('date:'+v,cell,[mood>=0?'withMood':'',v===day?'sel':'',v===now?'today':'',marked.has(v)?'mark':''].join(' '),stamp(v)+(mood>=0?'，心情'+moods[mood]:''))
   }).join('')}</div></section>`
 }
 const itemIcon=k=>types[k]?.[1]||fieldsOf(db).find(x=>x.id===k)?.icon||({focus:'CircleCheck',letter:'Mail',tasks:'Feather'})[k]
@@ -501,7 +508,7 @@ async function sendMac(force=false){
   }catch{showBackup('未完成，请检查同一 Wi-Fi、证书信任和本地网络权限')}
   finally{clearTimeout(timer);sending=false}
 }
-const appVersion=10
+const appVersion=11
 let pendingWrites=0,updateReady=false,reloading=false,checking=false
 function applyUpdate(){
   if(!updateReady||reloading||locked||pendingWrites||sending||document.hidden||

@@ -4,10 +4,11 @@ const types = {
   insight:['今日感悟','Leaf','#5d8649'], idea:['我有一个主意','Lightbulb','#507cb3']
 }
 const moods = ['很好','还行','低落','很差']
+const energyLevels = ['耗尽了','有点累','还可以','很充沛']
 const foods = ['没有','一点点','有','严重']
 const baseFields = [
   ['dayTitle','给今天起个名字','PenLine'],
-  ['mood','心情','Sun',moods], ['health','身体状况','Heart'], ['exercise','运动','Dumbbell'],
+  ['mood','心情','Sun',moods], ['energy','今天的精力','Battery',energyLevels], ['health','身体状况','Heart'], ['exercise','运动','Dumbbell'],
   ['bedtime','躺下时间','Moon','time'], ['overeating','暴饮暴食','Utensils',foods],
   ['unpleasant','今天的不愉快','FileText','long'], ['progress','今日进步','Sprout','long']
 ].map(([id,label,icon,type='text'])=>({id,label,icon,type}))
