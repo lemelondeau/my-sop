@@ -1,12 +1,12 @@
-const CACHE='mylife-web-v8'
-const shell=['./','index.html','app.webmanifest','icons.js','style.css?v=8','data.js?v=8','app.js?v=8','cats.webp','icon-180.png','icon-192.png','icon-512.png','lucide-LICENSE.txt']
+const CACHE='mylife-web-v9'
+const shell=['./','index.html','app.webmanifest','icons.js','style.css?v=9','data.js?v=9','app.js?v=9','cats.webp','icon-180.png','icon-192.png','icon-512.png','lucide-LICENSE.txt']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(CACHE)
   const href=path=>new URL(path,self.registration.scope).href
   const assets=shell.filter(path=>path!=='./'&&path!=='index.html')
   await cache.addAll(assets.map(path=>new Request(href(path),{cache:'reload'})))
-  const html=await fetch(href('index.html?v=8'),{cache:'no-store'})
-  if(!html.ok||!(await html.clone().text()).includes('app.js?v=8'))throw Error('Incomplete deployment')
+  const html=await fetch(href('index.html?v=9'),{cache:'no-store'})
+  if(!html.ok||!(await html.clone().text()).includes('app.js?v=9'))throw Error('Incomplete deployment')
   await cache.put(href('./'),html.clone())
   await cache.put(href('index.html'),html)
   await self.skipWaiting()

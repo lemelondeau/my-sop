@@ -154,6 +154,39 @@ function closeSheet(){document.body.append($('#toast'));if(sheet.open){if(sheet.
 function goto(p,d=now){closeSheet();page=p;day=d;render();window.scrollTo(0,0)}
 // Published IDs stay stable when the reading order changes.
 const anthology=[
+  ["bday01", "Creativity is intelligence having fun.", "Albert Einstein"],
+  ["bday02", "The chief enemy of creativity is good sense.", "Pablo Picasso"],
+  ["bday03", "You can't use up creativity. The more you use, the more you have.", "Maya Angelou"],
+  ["bday04", "Start where you are. Use what you have. Do what you can.", "Arthur Ashe"],
+  ["bday05", "The secret of getting ahead is getting started.", "Mark Twain"],
+  ["bday06", "Small daily improvements are the key to staggering long-term results.", "Robin Sharma"],
+  ["bday07", "What you do today can improve all your tomorrows.", "Ralph Marston"],
+  ["bday08", "Done is better than perfect.", "Sheryl Sandberg"],
+  ["bday09", "The best time to plant a tree was 20 years ago. The second best time is now.", "Chinese Proverb"],
+  ["bday10", "Every day is a chance to begin again.", "Janet Fitch"],
+  ["bday11", "Ideas are like rabbits. You get a couple and learn how to handle them, and pretty soon you have a dozen.", "John Steinbeck"],
+  ["bday12", "Imagination is the beginning of creation.", "George Bernard Shaw"],
+  ["bday13", "The only way to do great work is to love what you do.", "Steve Jobs"],
+  ["bday14", "Life isn't about finding yourself. Life is about creating yourself.", "George Bernard Shaw"],
+  ["bday15", "Your limitation — it's only your imagination.", "Unknown"],
+  ["bday16", "Curiosity about life in all of its aspects is still the secret of great creative people.", "Leo Burnett"],
+  ["bday17", "Be yourself; everyone else is already taken.", "Oscar Wilde"],
+  ["bday18", "Not all who wander are lost.", "J.R.R. Tolkien"],
+  ["bday19", "The world always seems brighter when you've just made something that wasn't there before.", "Neil Gaiman"],
+  ["bday20", "Consistency is more important than perfection.", "Unknown"],
+  ["bday21", "Write it. Shoot it. Publish it. Crochet it. Sauté it. Whatever. MAKE.", "Joss Whedon"],
+  ["bday22", "A creative life is an amplified life.", "Elizabeth Gilbert"],
+  ["bday23", "You don't have to be great to start, but you have to start to be great.", "Zig Ziglar"],
+  ["bday24", "The desire to create is one of the deepest yearnings of the human soul.", "Dieter F. Uchtdorf"],
+  ["bday25", "Almost everything will work again if you unplug it for a few minutes, including you.", "Anne Lamott"],
+  ["bday26", "If you hear a voice within you say 'you cannot paint,' then by all means paint, and that voice will be silenced.", "Vincent van Gogh"],
+  ["bday27", "An idea that is not dangerous is unworthy of being called an idea at all.", "Oscar Wilde"],
+  ["bday28", "The scariest moment is always just before you start.", "Stephen King"],
+  ["bday29", "Don't wait for inspiration. It comes while working.", "Henri Matisse"],
+  ["bday30", "Everything you can imagine is real.", "Pablo Picasso"]
+].map(([id,line,source])=>({id,line,source}))
+// v8 quotes appear only if previously starred.
+const retiredQuotes=[
  ['b01','我醉欲眠卿且去，明朝有意抱琴来。','李白《山中与幽人对酌》'],
  ['b02','The truth is rarely pure and never simple.','Oscar Wilde · The Importance of Being Earnest'],
  ['b03','人闲桂花落，夜静春山空。','王维《鸟鸣涧》'],
@@ -200,7 +233,7 @@ function dailyQuote(){
 let quoteTab='mine'
 function library(tab=quoteTab){
   quoteTab=tab
-  const list=tab==='mine'?myQuotes():tab==='saved'?allQuotes().filter(q=>db.favorites.includes(q.id)):anthology
+  const list=tab==='mine'?myQuotes():tab==='saved'?allQuotes().concat(retiredQuotes).filter(q=>db.favorites.includes(q.id)):anthology
   const tabs=[['mine','我的'],['saved','收藏'],['books','选摘']]
   modal('格言库',`<div class="line">${tabs.map(([id,t])=>btn('ql:'+id,t,tab===id?'soft':'text')).join('')}${btn('qedit','＋ 添加','text')}</div>
   ${myQuotes().length?'<label class="line setting">只轮播我的格言<input id="onlyMine" type="checkbox" '+(db.onlyMine?'checked':'')+'></label>':''}
@@ -467,7 +500,7 @@ async function sendMac(force=false){
   }catch{showBackup('未完成，请检查同一 Wi-Fi、证书信任和本地网络权限')}
   finally{clearTimeout(timer);sending=false}
 }
-const appVersion=8
+const appVersion=9
 let pendingWrites=0,updateReady=false,reloading=false,checking=false
 function applyUpdate(){
   if(!updateReady||reloading||locked||pendingWrites||sending||document.hidden||
