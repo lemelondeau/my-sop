@@ -6,6 +6,7 @@ const types = {
 const moods = ['很好','还行','低落','很差']
 const foods = ['没有','一点点','有','严重']
 const baseFields = [
+  ['dayTitle','给今天起个名字','PenLine'],
   ['mood','心情','Sun',moods], ['health','身体状况','Heart'], ['exercise','运动','Dumbbell'],
   ['bedtime','躺下时间','Moon','time'], ['overeating','暴饮暴食','Utensils',foods],
   ['unpleasant','今天的不愉快','FileText','long'], ['progress','今日进步','Sprout','long']

@@ -329,15 +329,16 @@ function field(f,solo=false){
   if(isChoice)control=`<div class="${isMood?'moods':'options'}">${f.type.map((v,i)=>btn('pick:'+f.id+':'+i,(isMood?face(i):'')+`<span>${esc(v)}</span>`,v===val?'chosen':'')).join('')}</div>`
   else{
     const attrs=`data-field="${f.id}" aria-label="${esc(f.label)}"`
-    control=['time','number'].includes(f.type)?`<input ${attrs} type="${f.type}" value="${esc(val)}">`:
+    control=f.id==='dayTitle'?`<input ${attrs} type="text" placeholder="比如，雨停后的散步" value="${esc(val)}">`:
+      ['time','number'].includes(f.type)?`<input ${attrs} type="${f.type}" value="${esc(val)}">`:
       `<textarea ${attrs} rows="${solo?4:1}" placeholder="${solo?'写在这里…':'点此填写'}">${esc(val)}</textarea>`
   }
-  const stack=solo||isChoice||f.type==='long'
+  const stack=f.id==='dayTitle'||solo||isChoice||f.type==='long'
   return `<div class="field ${stack?'stack':''} ${f.id}"><div class="row">${label}${stack?'':control}${h}</div>${stack?control:''}</div>`
 }
 function records(){
   const visible=fields()
-  const groups=[['',['mood']],['身体与作息',['health','exercise','bedtime','overeating']],['今天的片段',['unpleasant','progress']],['自定义',db.custom.map(f=>f.id)]]
+  const groups=[['',['dayTitle','mood']],['身体与作息',['health','exercise','bedtime','overeating']],['今天的片段',['unpleasant','progress']],['自定义',db.custom.map(f=>f.id)]]
   return groups.map(([title,keys])=>{
     const list=visible.filter(f=>keys.includes(f.id))
     return list.length?`${title?`<h2 class="title">${title}</h2>`:''}<section class="card fields">${list.map(f=>field(f)).join('')}</section>`:''
@@ -366,9 +367,9 @@ function calendar(day=calendarDay){
 const itemIcon=k=>types[k]?.[1]||fieldsOf(db).find(x=>x.id===k)?.icon||({focus:'CircleCheck',letter:'Mail',tasks:'Feather'})[k]
 function itemRoute(x){return types[x.key]?'entry:'+x.id:'jump:'+x.day+':'+x.key}
 function summary(d){
-  const items=dayItems(db,d)
+  const items=dayItems(db,d).sort((a,b)=>Number(b.key==='dayTitle')-Number(a.key==='dayTitle'))
   return `<div class="line title"><h2>${stamp(d)}</h2>${btn('jump:'+d+':record','编辑记录 ›','text')}</div>
-  <section class="card summary">${items.map(x=>btn(itemRoute(x),`${icon(itemIcon(x.key),18)}<span>${esc(x.label)}</span><span class="bodytext">${x.done?'✓ ':''}${esc(x.content)}${x.done&&x.low?' · 最小动作':''}</span>`,'row '+x.key)).join('')||none('这一天还没有记录')}</section>`
+  <section class="card summary">${items.map(x=>btn(itemRoute(x),`${icon(itemIcon(x.key),18)}<span>${x.key==='dayTitle'?'今日标题':esc(x.label)}</span><span class="bodytext">${x.done?'✓ ':''}${esc(x.content)}${x.done&&x.low?' · 最小动作':''}</span>`,'row '+x.key)).join('')||none('这一天还没有记录')}</section>`
 }
 function categories(){
   return [['all','全部'],['notes','所有随记'],...Object.keys(types).map(k=>[k,types[k][0]]),['letter','我对自己说'],['focus','今天的一件事'],['tasks','我的约定'],...fieldsOf(db).map(f=>[f.id,f.label])]
@@ -500,7 +501,7 @@ async function sendMac(force=false){
   }catch{showBackup('未完成，请检查同一 Wi-Fi、证书信任和本地网络权限')}
   finally{clearTimeout(timer);sending=false}
 }
-const appVersion=9
+const appVersion=10
 let pendingWrites=0,updateReady=false,reloading=false,checking=false
 function applyUpdate(){
   if(!updateReady||reloading||locked||pendingWrites||sending||document.hidden||
